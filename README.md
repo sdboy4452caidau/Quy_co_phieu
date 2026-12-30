@@ -4,6 +4,7 @@
 
 ## Tính năng
 
+- Giao diện tiếng Việt và tiếng Anh, chọn ở góc trên bên phải
 - Nạp, rút quỹ, ghi cổ tức, xem lãi/lỗ và biểu đồ
 - Lệnh khớp ngay, giới hạn và dừng lỗ, có bước xem lại trước khi xác nhận
 - Mua định kỳ theo tuần hoặc tháng
