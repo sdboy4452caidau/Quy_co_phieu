@@ -16,7 +16,7 @@
 Toàn bộ app nằm trong `index.html`.
 
 - **Trong Claude (artifact):** cần khai báo `db`, `user` và `sample` với `webSearch: true`.
-- **Mở trực tiếp bằng trình duyệt:** dùng được phần quỹ, mua bán và nhập giá tay. Dữ liệu mất khi đóng trang; cập nhật giá và phân tích bằng Claude không hoạt động.
+- **Bản web (GitHub Pages hoặc mở trực tiếp):** dữ liệu lưu trong trình duyệt của từng người (`localStorage`), không đồng bộ giữa các thiết bị. Giá nhập tay; tự cập nhật giá, tin tức và phân tích chỉ có trong Claude.
 
 ## Lưu ý
 
