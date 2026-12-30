@@ -4,10 +4,12 @@
 
 ## Tính năng
 
-- Nạp, rút quỹ và xem lãi/lỗ
-- Mua, bán mô phỏng, có bước xem lại trước khi xác nhận
-- Danh sách theo dõi và ngưỡng giá
-- Cập nhật giá và phân tích mã bằng Claude
+- Nạp, rút quỹ, ghi cổ tức, xem lãi/lỗ và biểu đồ
+- Lệnh khớp ngay, giới hạn và dừng lỗ, có bước xem lại trước khi xác nhận
+- Mua định kỳ theo tuần hoặc tháng
+- Danh sách theo dõi cổ phiếu, ETF và crypto (ví dụ `BTC-USD`), có ngưỡng giá
+- Tự cập nhật giá mỗi 15, 30 hoặc 60 phút khi app đang mở
+- Tin tức và phân tích mã bằng Claude
 
 ## Cách chạy
 
