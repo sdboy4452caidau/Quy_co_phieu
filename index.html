@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quỹ cổ phiếu mô phỏng</title>
+<meta name="claude:search" content="Ứng dụng tiếng Việt mô phỏng quỹ đầu tư cổ phiếu (paper trading, stock simulator, portfolio tracker). Người dùng nạp quỹ ảo, mua bán, theo dõi giá và ngưỡng cảnh báo, và nhờ Claude phân tích ưu nhược điểm từng mã. Nền tím đen, chữ trắng, điểm nhấn hồng. Không giao dịch tiền thật.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--up:#2a1c31;--line:#4a3953;--ink:#fff;--dim:#c3b3cb;--rose:#ff8fa3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+main,header{max-width:860px;margin:auto;padding:20px 16px}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:500;line-height:1.1;margin:0}h1{font-size:18px}h2{font-size:26px;margin-bottom:14px}
+p{margin:8px 0}.dim{color:var(--dim);font-size:14px}[hidden]{display:none!important}
+button{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;font:600 15px Inter,sans-serif;cursor:pointer}
+button.main{background:var(--rose);border-color:var(--rose);color:#1a0f1f}button:disabled{opacity:.5}
+button[aria-pressed=true],button[aria-selected=true]{background:#fff;color:#1a0f1f;border-color:#fff}
+:focus-visible{outline:3px solid var(--rose);outline-offset:2px}
+label{display:block;font-size:14px;color:var(--dim)}
+input,select{display:block;width:100%;min-height:46px;margin-top:4px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--up);color:#fff;font:16px Inter,sans-serif}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end}form>.full{grid-column:1/-1}
+.row{display:flex;flex-wrap:wrap;gap:8px}section{padding-block:22px;border-top:1px solid var(--line)}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:14px 0;border-bottom:1px solid var(--line)}.item b{font-size:18px}.r{text-align:right}.item .row{grid-column:1/-1;margin-top:6px}
+.bad{color:var(--rose)}a{color:var(--rose);overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#total{font:300 clamp(48px,15vw,104px)/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.03em;margin:22px 0 8px;overflow-wrap:anywhere}
+#mix{display:flex;height:72px;gap:2px;margin:20px 0 8px;background:var(--up)}#mix div{overflow:hidden;padding:8px;font:600 13px Inter;color:#1a0f1f;white-space:nowrap}
+.figs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.figs strong{display:block;font:500 20px "Inter Tight",Inter}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-block:1px solid var(--line)}nav div{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;max-width:860px;margin:auto;padding:6px 10px}nav button{padding:0 2px;border-color:transparent;font-size:14px}
+</style>
+<header><h1>Quỹ cổ phiếu mô phỏng</h1><p class="dim">Tiền ảo. Không có lệnh nào được gửi tới sàn.</p>
+<div id="total">$0,00</div><p id="pl">Nạp quỹ để bắt đầu.</p>
+<div id="mix" role="img" aria-label="Phân bổ quỹ"></div>
+<div class="figs"><div class="dim">Tiền mặt<strong id="cash">–</strong></div><div class="dim">Cổ phiếu<strong id="stk">–</strong></div><div class="dim">Lãi/lỗ đã chốt<strong id="real">–</strong></div></div>
+<p id="msg" class="bad" role="status">Đang tải dữ liệu…</p></header>
+<nav><div role="tablist"><button role="tab" data-tab="fund">Quỹ</button><button role="tab" data-tab="trade">Mua/bán</button><button role="tab" data-tab="market">Thị trường</button><button role="tab" data-tab="study">Phân tích</button></div></nav>
+<main>
+<div id="fund"><h2>Nạp hoặc rút quỹ</h2>
+<form id="fcash"><label>Số tiền (USD)<input id="amt" type="number" inputmode="decimal" min="0.01" step="any" required></label><button class="main" value="in">Nạp</button><button value="out">Rút</button></form>
+<section style="margin-top:24px"><h2>Đang nắm giữ</h2><div id="hold"></div></section>
+<section><h2>Lịch sử</h2><div id="hist"></div></section></div>
+<div id="trade" hidden><h2>Đặt lệnh mô phỏng</h2>
+<div class="row" style="margin-bottom:14px"><button type="button" id="sbuy" aria-pressed="true">Mua</button><button type="button" id="ssell" aria-pressed="false">Bán</button></div>
+<form id="ford"><label>Mã cổ phiếu<input id="tk" maxlength="8" autocapitalize="characters" autocomplete="off" placeholder="VD: VOO" required></label><label>Giá mỗi cổ phiếu ($)<input id="price" type="number" inputmode="decimal" min="0.0001" step="any" required></label>
+<label>Nhập theo<select id="unit"><option value="usd">Số tiền ($)</option><option value="qty">Số cổ phiếu</option></select></label><label>Số lượng<input id="qty" type="number" inputmode="decimal" min="0.000001" step="any" required></label>
+<label>Phí giao dịch ($)<input id="fee" type="number" inputmode="decimal" min="0" step="any" value="0"></label><button type="button" id="all" hidden>Bán hết</button><button class="main full">Xem lại lệnh</button></form>
+<div id="review" hidden><section style="margin-top:22px"><h2 id="rvh"></h2><p id="rv"></p><p id="rvw" class="bad"></p><div class="row"><button class="main" id="ok">Tôi quyết định: xác nhận</button><button id="no">Hủy</button></div></section></div></div>
+<div id="market" hidden><h2>Danh sách theo dõi</h2><div class="row"><button class="main" id="refresh">Cập nhật giá bằng Claude</button></div>
+<p class="dim">Giá lấy qua tìm kiếm web nên có thể trễ hoặc sai. Hãy đối chiếu với sàn trước khi dùng.</p><p id="mmsg" role="status"></p><div id="watch"></div>
+<section style="margin-top:24px"><h2>Thêm hoặc sửa mã</h2><form id="fpx"><label>Mã<input id="wtk" maxlength="8" autocapitalize="characters" autocomplete="off" required></label><label>Giá ($), có thể để trống<input id="wp" type="number" inputmode="decimal" min="0.0001" step="any"></label><label>Báo khi giá xuống tới<input id="wlo" type="number" inputmode="decimal" min="0" step="any"></label><label>Báo khi giá lên tới<input id="whi" type="number" inputmode="decimal" min="0" step="any"></label><button class="main full">Lưu mã</button></form><p class="dim">Cảnh báo chỉ hiện khi bạn mở app và giá đã được cập nhật.</p></section></div>
+<div id="study" hidden><h2>Phân tích trước khi quyết định</h2><form id="fst"><label class="full">Một đến bốn mã, cách nhau bằng dấu phẩy<input id="stk4" autocapitalize="characters" autocomplete="off" placeholder="VD: VOO, MSFT" required></label><label>Bạn định giữ bao lâu<select id="hz"><option>12 tháng</option><option>Dưới 6 tháng</option><option>3 đến 5 năm</option><option>Trên 10 năm</option></select></label><button class="main">Phân tích</button></form>
+<p class="dim">Claude tìm số liệu và nêu lý lẽ hai phía. Claude không phải cố vấn tài chính và không chọn mã thay bạn.</p><p id="smsg" role="status"></p><div id="out" style="white-space:pre-wrap;max-width:68ch"></div><div id="src"></div></div>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const usd=n=>(n<0?'−':'')+'$'+Math.abs(n).toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const sg=n=>(n>0?'+':'')+usd(n),num=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:6}),pc=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:1})+'%';
+const when=t=>new Date(t).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'}),tick=s=>s.trim().toUpperCase(),okT=s=>/^[A-Z0-9][A-Z0-9.\-]{0,7}$/.test(s);
+const val=i=>$(i).value===''?null:Number($(i).value);
+let docs=new Map(),col=null,ready=false,side='buy',pend=null,sample=null;
+const say=(t,i='msg')=>{$(i).textContent=t};
+const store={async set(id,d){if(!ready)throw Error('Dữ liệu chưa tải xong.');if(col)await col.doc(id).set(d);docs.set(id,d);draw()},async del(id){if(col)await col.doc(id).delete();docs.delete(id);draw()}};
+const txs=()=>[...docs].filter(([k])=>k.startsWith('tx-')).map(([id,d])=>({id,...d})).sort((a,b)=>a.at-b.at);
+const pxs=()=>[...docs].filter(([k])=>k.startsWith('px-')).map(([,d])=>d).sort((a,b)=>a.t<b.t?-1:1);
+function calc(list){let cash=0,dep=0,real=0,bad=false;const h={};for(const x of list){
+ if(x.k==='in'){cash+=x.a;dep+=x.a}else if(x.k==='out'){cash-=x.a;dep-=x.a}
+ else{const p=h[x.t]??={q:0,c:0};if(x.k==='buy'){cash-=x.q*x.p+x.f;p.q+=x.q;p.c+=x.q*x.p+x.f}
+  else{if(x.q>p.q+1e-6)bad=true;const c=p.q?p.c*Math.min(1,x.q/p.q):0;real+=x.q*x.p-x.f-c;cash+=x.q*x.p-x.f;p.q-=x.q;p.c-=c;if(p.q<1e-6)delete h[x.t]}}
+ if(cash<-.005)bad=true}
+ if(Math.abs(cash)<.005)cash=0;let stk=0;for(const t in h){h[t].p=docs.get('px-'+t)?.p||h[t].c/h[t].q;stk+=h[t].v=h[t].q*h[t].p}
+ return{cash,dep,real,h,stk,total:cash+stk,bad}}
+const shades=['#ff8fa3','#cdb8d8','#ffc2cc','#a68fb3','#ffffff'];
+function draw(){const L=txs(),s=calc(L),pl=s.total-s.dep;
+ $('total').textContent=usd(s.total);$('cash').textContent=usd(s.cash);$('stk').textContent=usd(s.stk);$('real').textContent=sg(s.real);
+ $('pl').textContent=L.length?`${pl<0?'Lỗ':'Lãi'} ${usd(Math.abs(pl))} trên ${usd(s.dep)} vốn ròng đã nạp`:'Nạp quỹ để bắt đầu.';
+ const hs=Object.entries(s.h).sort((a,b)=>b[1].v-a[1].v),parts=[...hs.map(([t,x])=>[t,x.v]),['Tiền mặt',s.cash]].filter(x=>x[1]>0);
+ $('mix').innerHTML=parts.map(([n,v],i)=>`<div style="width:${v/s.total*100}%;background:${n==='Tiền mặt'?'#8f7aa8':shades[i%5]}">${esc(n)}<br>${pc(v/s.total*100)}</div>`).join('');
+ $('hold').innerHTML=hs.map(([t,x])=>{const g=x.v-x.c;return`<div class="item"><b>${esc(t)}</b><b class="r">${usd(x.v)}</b><span class="dim">${num(x.q)} cp, giá vốn ${usd(x.c/x.q)}</span><span class="r ${g<0?'bad':''}">${sg(g)} (${pc(x.c?g/x.c*100:0)})</span><div class="row"><button data-act="buy" data-t="${esc(t)}">Mua thêm</button><button data-act="sell" data-t="${esc(t)}">Bán</button></div></div>`}).join('')||'<p class="dim">Chưa có cổ phiếu nào.</p>';
+ const nm={in:'Nạp quỹ',out:'Rút quỹ',buy:'Mua',sell:'Bán'};
+ $('hist').innerHTML=L.reverse().map(x=>`<div class="item"><b>${nm[x.k]} ${esc(x.t||'')}</b><b class="r">${usd(x.a??x.q*x.p)}</b><span class="dim">${when(x.at)}${x.q?`, ${num(x.q)} cp × ${usd(x.p)}, phí ${usd(x.f)}`:''}</span><button data-act="del" data-id="${esc(x.id)}">Xóa</button></div>`).join('')||'<p class="dim">Chưa có giao dịch.</p>';
+ $('watch').innerHTML=pxs().map(x=>{const al=x.p&&(x.lo&&x.p<=x.lo?'Đã xuống tới ngưỡng '+usd(x.lo):x.hi&&x.p>=x.hi?'Đã lên tới ngưỡng '+usd(x.hi):'');return`<div class="item"><b>${esc(x.t)}</b><b class="r">${x.p?usd(x.p):'Chưa có giá'}</b><span class="dim">${x.p?esc(x.asof||when(x.at)):''} ${/^https:\/\//.test(x.url||'')?`<a href="${esc(x.url)}" target="_blank" rel="noopener">nguồn</a>`:x.p?'nhập tay':''}</span><span class="r bad">${al||''}</span><div class="row"><button data-act="buy" data-t="${esc(x.t)}">Mua</button><button data-act="study" data-t="${esc(x.t)}">Phân tích</button><button data-act="edit" data-t="${esc(x.t)}">Sửa</button><button data-act="unw" data-t="${esc(x.t)}">Bỏ</button></div></div>`}).join('')||'<p class="dim">Thêm mã đầu tiên ở bên dưới.</p>'}
+function tab(n){for(const b of document.querySelectorAll('[data-tab]')){const on=b.dataset.tab===n;b.setAttribute('aria-selected',on);$(b.dataset.tab).hidden=!on}}
+function setSide(s){side=s;$('sbuy').setAttribute('aria-pressed',s==='buy');$('ssell').setAttribute('aria-pressed',s==='sell');$('all').hidden=s==='buy';clearRv()}
+const clearRv=()=>{pend=null;$('review').hidden=true};
+const busy=async(b,f,where='msg')=>{if(b.disabled)return;b.disabled=true;try{await f()}catch(e){say(e?.code==='rate_limited'?'Đã chạm giới hạn sử dụng. Thử lại sau.':e?.code==='not_granted'?'Bạn chưa cho phép app hỏi Claude.':'Chưa thực hiện được: '+(e?.message||'lỗi không rõ'),where)}finally{b.disabled=false}};
+const nid=()=>'tx-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+document.querySelector('nav').onclick=e=>{const t=e.target.dataset.tab;if(t)tab(t)};
+$('fcash').onsubmit=e=>{e.preventDefault();const b=e.submitter||$('fcash').querySelector('button'),k=b.value;busy(b,async()=>{const a=Math.round(val('amt')*100)/100;if(!(a>0))throw Error('nhập số tiền lớn hơn 0.');if(k==='out'&&a>calc(txs()).cash+.005)throw Error('tiền mặt không đủ để rút.');await store.set(nid(),{k,a,at:Date.now()});$('amt').value='';say('')})};
+$('sbuy').onclick=()=>setSide('buy');$('ssell').onclick=()=>setSide('sell');
+$('ford').oninput=clearRv;
+$('tk').oninput=()=>{const p=docs.get('px-'+tick($('tk').value))?.p;if(p)$('price').value=p};
+$('all').onclick=()=>{const x=calc(txs()).h[tick($('tk').value)];if(!x)return say('Bạn không giữ mã này.');$('unit').value='qty';$('qty').value=x.q;clearRv();say('')};
+$('ford').onsubmit=e=>{e.preventDefault();const t=tick($('tk').value),p=val('price'),f=val('fee')||0,n=val('qty'),s=calc(txs());clearRv();
+ if(!okT(t))return say('Mã cổ phiếu không hợp lệ.');if(!(p>0&&n>0&&f>=0))return say('Giá và số lượng phải lớn hơn 0.');
+ const q=$('unit').value==='qty'?n:Math.floor(n/p*1e6+1e-6)/1e6,gross=q*p;if(!(q>0))return say('Số tiền quá nhỏ.');
+ if(side==='buy'&&gross+f>s.cash+.005)return say(`Cần ${usd(gross+f)} nhưng quỹ chỉ còn ${usd(s.cash)} tiền mặt.`);
+ if(side==='sell'&&q>(s.h[t]?.q||0)+1e-6)return say(`Bạn chỉ có ${num(s.h[t]?.q||0)} cổ phiếu ${t}.`);
+ say('');pend={k:side,t,q,p,f};const after=calc([...txs(),{...pend,at:Date.now()}]),w=after.h[t]&&after.total>0?after.h[t].q*p/(after.cash+after.stk-after.h[t].v+after.h[t].q*p)*100:0;
+ $('rvh').textContent=`${side==='buy'?'Mua':'Bán'} ${num(q)} ${t}`;$('rv').textContent=`Giá ${usd(p)}, phí ${usd(f)}. ${side==='buy'?'Tổng chi '+usd(gross+f):'Thu về '+usd(gross-f)}. Tiền mặt còn ${usd(after.cash)}, ${t} chiếm ${pc(w)} quỹ.`;
+ const last=docs.get('px-'+t)?.p;$('rvw').textContent=[last&&Math.abs(p/last-1)>.25?`Giá này lệch ${pc(Math.abs(p/last-1)*100)} so với giá đã lưu (${usd(last)}). Hãy kiểm tra lại.`:'',f/gross>.01?`Phí bằng ${pc(f/gross*100)} giá trị lệnh.`:'',side==='buy'&&w>30?`Sau lệnh này, hơn 30% quỹ nằm ở một mã. Nếu ${t} giảm 50%, quỹ mất khoảng ${pc(w/2)}.`:''].filter(Boolean).join(' ');
+ $('review').hidden=false;$('review').scrollIntoView({block:'nearest'})};
+$('no').onclick=clearRv;
+$('ok').onclick=()=>busy($('ok'),async()=>{if(!pend)return;const o=pend;if(calc([...txs(),{...o,at:Date.now()}]).bad)throw Error('quỹ đã thay đổi, hãy xem lại lệnh.');await store.set(nid(),{...o,at:Date.now()});clearRv();$('qty').value='';
+ const w=docs.get('px-'+o.t);await store.set('px-'+o.t,{lo:null,hi:null,...w,t:o.t,p:o.p,at:Date.now(),asof:'',url:''});say('');tab('fund');scrollTo(0,0)});
+$('fpx').onsubmit=e=>{e.preventDefault();busy(e.submitter||$('fpx').querySelector('button'),async()=>{const t=tick($('wtk').value);if(!okT(t))throw Error('mã không hợp lệ.');const old=docs.get('px-'+t),p=val('wp'),same=!p||p===old?.p;await store.set('px-'+t,{t,p:p||old?.p||null,lo:val('wlo'),hi:val('whi'),at:same?old?.at||Date.now():Date.now(),asof:same?old?.asof||'':'',url:same?old?.url||'':''});for(const i of['wtk','wp','wlo','whi'])$(i).value='';say('Đã lưu '+t+'.','mmsg')},'mmsg')};
+document.querySelector('main').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const{act,t,id}=b.dataset;
+ if(act==='buy'||act==='sell'){setSide(act);$('tk').value=t;$('price').value=docs.get('px-'+t)?.p||'';tab('trade')}
+ if(act==='study'){$('stk4').value=t;tab('study')}
+ if(act==='edit'){const x=docs.get('px-'+t);$('wtk').value=t;$('wp').value=x.p||'';$('wlo').value=x.lo||'';$('whi').value=x.hi||'';$('wtk').focus()}
+ if(act==='unw')busy(b,async()=>{if(calc(txs()).h[t])throw Error('bạn đang giữ mã này.');await store.del('px-'+t)},'mmsg');
+ if(act==='del'){if(b.dataset.sure){busy(b,async()=>{if(calc(txs().filter(x=>x.id!==id)).bad)throw Error('xóa mục này sẽ làm quỹ bị âm.');await store.del(id);say('')})}else{b.dataset.sure=1;b.textContent='Bấm lần nữa để xóa'}}};
+const ask=async()=>{sample??=await window.claude?.use?.('sample');if(!sample)throw Error('tính năng hỏi Claude không dùng được ở đây.');if(!(await sample.limits()).webSearch)throw Error('tìm kiếm web không dùng được, nên không có số liệu mới. Bạn vẫn có thể nhập giá tay.');return sample};
+$('refresh').onclick=()=>busy($('refresh'),async()=>{const ts=pxs().map(x=>x.t);if(!ts.length)throw Error('hãy thêm một mã trước.');say('Đang tìm giá…','mmsg');const s=await ask();
+ const r=await s.json(`Search the web for the most recent US market price in USD of each ticker: ${ts.join(', ')}. Today is ${new Date().toString()}. Reply only with a JSON array: [{"t":"TICKER","p":number or null,"asof":"date and time of that price, as the source states it","url":"https source page"}]. Use null if you find no price dated within the last 5 days. Never estimate or answer from memory.`,{webSearch:true,cache:false});
+ let ok=0;const odd=[],got=new Set();for(const x of Array.isArray(r)?r:[]){const t=tick(String(x?.t||'')),old=docs.get('px-'+t);if(!old||!ts.includes(t)||typeof x.p!=='number'||!(x.p>0)||!/^https:\/\//.test(x.url||''))continue;got.add(t);if(old.p&&Math.abs(x.p/old.p-1)>.25){odd.push(`${t} (${usd(x.p)})`);continue}await store.set('px-'+t,{...old,p:x.p,asof:String(x.asof||'').slice(0,60),url:x.url,at:Date.now()});ok++}
+ const miss=ts.filter(t=>!got.has(t));say(`Đã cập nhật ${ok} mã.`+(odd.length?` Lệch trên 25% nên chưa áp dụng: ${odd.join(', ')}. Hãy kiểm tra rồi sửa tay.`:'')+(miss.length?` Không tìm được: ${miss.join(', ')}.`:''),'mmsg')},'mmsg');
+$('fst').onsubmit=e=>{e.preventDefault();busy(e.submitter||$('fst').querySelector('button'),async()=>{const ts=[...new Set($('stk4').value.split(/[,\s]+/).map(tick).filter(Boolean))];if(!ts.length||ts.length>4||!ts.every(okT))throw Error('nhập từ một đến bốn mã hợp lệ.');$('out').textContent='';$('src').textContent='';say('Đang tìm số liệu, có thể mất một lúc…','smsg');const s=await ask();
+ const r=await s(`Tìm trên web và viết phân tích bằng tiếng Việt cho: ${ts.join(', ')}. Thời gian giữ: ${$('hz').value}. Hôm nay: ${new Date().toDateString()}. Văn bản thuần, không markdown, dưới 450 từ. Với mỗi mã: hoạt động kinh doanh trong một câu; tăng trưởng và định giá gần nhất kèm ngày; lý lẽ mạnh nhất của phe lạc quan; lý lẽ mạnh nhất của phe bi quan; sự kiện sắp tới; điều gì sẽ chứng minh luận điểm sai. Nếu có nhiều mã, thêm so sánh ngắn. Cuối cùng nêu ba câu hỏi người đọc nên tự trả lời. Không khuyên mua, bán hay giữ, không xếp hạng, không chọn mã nào. Không đoán số liệu; thiếu thì nói thiếu. Kết bằng một câu nói rằng đây không phải tư vấn tài chính.`,{webSearch:true,modelTier:'complex',onText:({text})=>{$('out').textContent=text}});
+ $('out').textContent=r.text;say(r.truncated?'Bài phân tích bị cắt ngắn.':'','smsg');$('src').innerHTML=(r.sources||[]).filter(x=>/^https?:\/\//.test(x.url)).map(x=>`<p><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title||x.url)}</a></p>`).join('')},'smsg')};
+(async()=>{tab('fund');draw();const slow=setTimeout(()=>say('Chưa tải được dữ liệu. Thử đóng và mở lại app.'),10000);
+ try{const use=window.claude?.use,[db,user]=use?await Promise.all([use('db'),use('user')]):[];const id=db&&user?await user.id():null;
+ if(!id){clearTimeout(slow);ready=true;return say('Không lưu được ở đây: dữ liệu sẽ mất khi bạn đóng trang.')}
+ col=db.collection('data/users/'+id);col.onSnapshot(s=>{docs=new Map(s.docs.map(d=>[d.id,{...d.data()}]));if(!s.metadata?.fromCache&&!ready){ready=true;clearTimeout(slow);say('')}draw()},()=>{clearTimeout(slow);say('Mất kết nối dữ liệu. Hãy mở lại app.')})
+ }catch(e){clearTimeout(slow);say('Không tải được dữ liệu: '+(e?.message||''))}})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body></html>
